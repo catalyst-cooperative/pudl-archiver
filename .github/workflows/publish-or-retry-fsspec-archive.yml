@@ -57,6 +57,8 @@ jobs:
     env:
       RUN_ID: ${{ github.event_name == 'workflow_dispatch' && inputs.run_id || github.event.workflow_run.id }}
       COMMAND: ${{ github.event_name == 'workflow_dispatch' && inputs.command || 'retry-run' }}
+      # Stop in time to write the run summary, before GitHub's 6 hour job limit.
+      PUDL_ARCHIVER_MAX_RUN_MINUTES: "330"
     permissions:
       contents: "read"
       id-token: "write"

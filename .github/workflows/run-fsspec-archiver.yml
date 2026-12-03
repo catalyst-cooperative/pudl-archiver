@@ -68,6 +68,8 @@ jobs:
     env:
       DATASET: ${{ needs.notify-start.outputs.dataset }}
       DEPOSITION_PATH: ${{ inputs.deposition_path || 'gs://archives.catalyst.coop' }}
+      # Stop in time to write the run summary, before GitHub's 6 hour job limit.
+      PUDL_ARCHIVER_MAX_RUN_MINUTES: "330"
     permissions:
       contents: "read"
       id-token: "write"
