@@ -51,9 +51,10 @@ class FercEQRArchiver(AbstractDatasetArchiver):
     """
 
     name = "ferceqr"
-    # Each quarter is up to ~4 GB, and standard GitHub runners only guarantee
-    # 14 GB of disk, so don't raise this without checking the space available.
-    concurrency_limit = 2
+    # Each quarter is up to ~4 GB and growing. Three fit within the 14 GB of disk
+    # that GitHub documents for its runners (82 GB was free in December 2026), so
+    # check the space available before raising this.
+    concurrency_limit = 3
     directory_per_resource_chunk = True
     max_wait_time = 36000
 
