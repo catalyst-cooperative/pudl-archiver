@@ -141,6 +141,37 @@ async def test_resource_chunks(
 
 
 @pytest.mark.asyncio
+async def test_resource_chunk_directories_are_deleted(mocker):
+    """Only the files of the current chunk should be taking up disk space."""
+
+    class MockArchiver(AbstractDatasetArchiver):
+        name = "mock"
+        concurrency_limit = 2
+        directory_per_resource_chunk = True
+
+        async def get_resources(self):
+            for i in range(6):
+                yield self.get_resource(i)
+
+        async def get_resource(self, i):
+            path = self.download_directory / f"file{i}"
+            path.touch()
+            return ResourceInfo(local_path=path, partitions={"idx": i})
+
+    mocker.patch("pudl_archiver.archivers.classes.validate.validate_filetype")
+    mocker.patch("pudl_archiver.archivers.classes.validate.validate_file_not_empty")
+    mocker.patch("pudl_archiver.archivers.classes.validate.validate_zip_layout")
+
+    paths = []
+    async for _, resource in MockArchiver(session=None).download_all_resources():
+        paths.append(resource.local_path)
+        # The file just yielded must still be there to upload, along with at most
+        # the other file in its chunk.
+        assert resource.local_path.exists()
+        assert sum(path.exists() for path in paths) <= 2
+
+
+@pytest.mark.asyncio
 async def test_failed_parts(bad_zipfile, good_zipfile):
     """Test that the archiver will add a resource to failed_partitions if it detects a bad file."""
 
