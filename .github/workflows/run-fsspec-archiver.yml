@@ -97,6 +97,12 @@ jobs:
           pixi info
           pixi list
 
+      # Temporary downloads go in /tmp. The annotation can be read during the run.
+      - name: Check available disk space
+        run: |
+          df -h /tmp
+          echo "::notice title=Disk space::$(df -h /tmp | tail -n 1)"
+
       - name: Run production archiver for ${{ env.DATASET }}
         # set -o pipefail passes on any failure codes to the next step,
         # enabling us to see whether or not the pudl_archiver run failed.
