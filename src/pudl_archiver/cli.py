@@ -68,6 +68,13 @@ only_years_option = click.option(
     "ferc6, ferc60, ferc714, mshamines, nrelatb, phmsagas, usgsuswtdb",
 )
 dataset_argument = click.argument("dataset", type=str)
+max_run_minutes_option = click.option(
+    "--max-run-minutes",
+    type=click.FloatRange(min=0, min_open=True),
+    envvar="PUDL_ARCHIVER_MAX_RUN_MINUTES",
+    help="Stop downloading after this many minutes and fail the run, while there is "
+    "still time to write the run summary that a retry needs.",
+)
 
 
 @archive.command
@@ -112,6 +119,7 @@ def zenodo(
 @clobber_unchanged_option
 @refresh_metadata_option
 @only_years_option
+@max_run_minutes_option
 @dataset_argument
 @click.argument(
     "deposition-path",
@@ -123,6 +131,7 @@ def fsspec(
     clobber_unchanged: bool,
     refresh_metadata: bool,
     only_years: tuple[int],
+    max_run_minutes: float | None,
     dataset: str,
     deposition_path: str,
 ):
@@ -144,6 +153,7 @@ def fsspec(
                 summary_file=f"{dataset}_run_summary.json",
                 only_years=only_years,
                 depositor="fsspec",
+                max_run_minutes=max_run_minutes,
                 depositor_args={"deposition_path": deposition_path},
             ),
         )
@@ -245,17 +255,19 @@ def publish_run(summary_file: str):
 
 @pudl_archiver.command
 @auto_publish_option
+@max_run_minutes_option
 @click.argument(
     "summary-file",
     type=str,
 )
-def retry_run(summary_file: str, auto_publish: bool):
+def retry_run(summary_file: str, auto_publish: bool, max_run_minutes: float | None):
     """Retry a previous run of the archiver by passing a JSON summary file from the run.
 
     SUMMARY_FILE Points to a Run Summary JSON file output by a previous run which
     failed. All run settings will be inherited from the previous run except for ``auto-publish``,
     which will be overridden by this CLI to avoid accidental publication on a retry.
-    ``auto-publish`` defaults to False in all cases.
+    ``auto-publish`` defaults to False in all cases. ``max-run-minutes`` is also
+    overridden, if it's given.
     """
     # Load run summary from failed run
     failed_run_summary = RunSummary.load_previous_run(
@@ -270,6 +282,9 @@ def retry_run(summary_file: str, auto_publish: bool):
             "retry-run should not be called on a run with no failed partitions"
             " or validation errors. Instead, use the publish-run command."
         )
+
+    if max_run_minutes is not None:
+        failed_run_summary.run_settings.max_run_minutes = max_run_minutes
 
     # Run the archiver with settings from previous run
     # Given that failed partitions is not empty this will retry these partitions
