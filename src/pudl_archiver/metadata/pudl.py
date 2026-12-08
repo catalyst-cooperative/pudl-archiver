@@ -25,6 +25,18 @@ def _load_descriptor(env_var: str, default: str, label: str) -> dict:
         ) from exc
 
 
+def refresh_pudl_metadata() -> None:
+    """Clear cached PUDL and FERC EQR metadata before a metadata refresh.
+
+    Sometimes when new data sources are added to PUDL, we need to clear the
+    cache in order to catch them in the archiving repository.
+    """
+    get_pudl_datapackage.cache_clear()
+    get_ferceqr_datapackage.cache_clear()
+    get_pudl_sources.cache_clear()
+    get_pudl_contributors.cache_clear()
+
+
 @functools.lru_cache(maxsize=1)
 def get_pudl_datapackage() -> dict:
     """Return the PUDL datapackage descriptor, loading it exactly once.
