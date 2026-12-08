@@ -1,135 +1,49 @@
 """Download EPACEMS data."""
 
-import datetime
-import os
 from collections.abc import Iterable
 from itertools import groupby
-from typing import ClassVar
-
-from pydantic import BaseModel, ConfigDict, ValidationError
-from pydantic.alias_generators import to_camel
 
 from pudl_archiver.archivers.classes import (
-    AbstractDatasetArchiver,
     ArchiveAwaitable,
-    ResourceInfo,
 )
-from pudl_archiver.frictionless import ZipLayout
+from pudl_archiver.archivers.epa.epacampdapi import (
+    BulkFile,
+    EpaCampdArchiver,
+)
 
 
-class BulkFile(BaseModel):
-    """Data transfer object from EPA.
-
-    See https://www.epa.gov/power-sector/cam-api-portal#/swagger/camd-services
-    for details.
-    """
-
-    class Metadata(BaseModel):
-        """Metadata about a specific file."""
-
-        year: int
-        quarter: int
-        data_type: str
-        data_sub_type: str
-
-        model_config = ConfigDict(alias_generator=to_camel, populate_by_name=True)
-
-    filename: str
-    s3_path: str
-    bytes: int
-    mega_bytes: float
-    giga_bytes: float
-    last_updated: datetime.datetime
-    metadata: Metadata
-
-    model_config = ConfigDict(alias_generator=to_camel, populate_by_name=True)
-
-
-class EpaCemsArchiver(AbstractDatasetArchiver):
-    """EPA CEMS archiver."""
+class EpaCemsArchiver(EpaCampdArchiver):
+    """Archiver for EPA CAMPD bulk emissions data."""
 
     name = "epacems"
-    concurrency_limit = 2  # Number of files to concurrently download
-    allowed_file_rel_diff = 0.35  # Set higher tolerance than standard
+    concurrency_limit = 2
+    allowed_file_rel_diff = 0.35
+    bulk_file_type = BulkFile
 
-    base_url = "https://api.epa.gov/easey/bulk-files/"
-    parameters: ClassVar[dict[str, str | None]] = {
-        "api_key": os.environ.get("EPACEMS_API_KEY")
-    }  # Set to API key
-
-    def __filter_for_complete_metadata(
-        self, files_responses: list[dict]
-    ) -> Iterable[BulkFile]:
-        """Silently drop files that don't have year/data-subtype/etc."""
-        for f in files_responses:
-            try:
-                yield BulkFile(**f)
-            except ValidationError:
-                continue
-
-    async def get_resources(self) -> ArchiveAwaitable:
-        """Download EPA CEMS resources."""
-        response = await self.get_json(
-            "https://api.epa.gov/easey/camd-services/bulk-files",
-            params=self.parameters,
-        )
-        if "items" not in response:
-            raise AssertionError(f"EPACEMS API request did not succeed: {response}")
-        bulk_files = self.__filter_for_complete_metadata(response["items"])
-        quarterly_emissions_files = [
+    def _filter_bulk_files(self, bulk_files: Iterable[BulkFile]) -> Iterable[BulkFile]:
+        return [
             file
             for file in bulk_files
-            if (file.metadata.data_type == "Emissions")
-            and (file.metadata.data_sub_type == "Hourly")
-            and (file.metadata.quarter in {1, 2, 3, 4})
+            if file.metadata.data_type == "Emissions"
+            and file.metadata.data_sub_type == "Hourly"
+            and file.metadata.quarter in {1, 2, 3, 4}
             and self.valid_year(file.metadata.year)
         ]
+
+    async def get_resources(self) -> ArchiveAwaitable:
+        """Coordinate archiving of EPA CEMS data."""
+        bulk_files = await self._get_bulk_files()
+        quarterly_emissions_files = self._filter_bulk_files(bulk_files)
+
         self.logger.info(f"Downloading {len(quarterly_emissions_files)} total files.")
         self.logger.debug(f"File info: {quarterly_emissions_files}")
+
         files_by_year = groupby(
-            sorted(quarterly_emissions_files, key=lambda bf: bf.metadata.year),
-            lambda bf: bf.metadata.year,
+            sorted(
+                quarterly_emissions_files,
+                key=lambda bulk_file: bulk_file.metadata.year,
+            ),
+            lambda bulk_file: bulk_file.metadata.year,
         )
         for year, files in files_by_year:
-            yield self.get_year_resource(year, list(files))
-
-    async def get_year_resource(
-        self, year: int, files: Iterable[BulkFile]
-    ) -> ResourceInfo:
-        """Download all available data for a year.
-
-        Args:
-            year: the year we're downloading data for
-            files: the files we've associated with this year.
-        """
-        zip_path = self.download_directory / f"epacems-{year}.zip"
-        data_paths_in_archive = set()
-        for file in files:
-            url = self.base_url + file.s3_path
-            quarter = file.metadata.quarter
-
-            # Useful to debug at download time-outs.
-            self.logger.info(f"Downloading {year} Q{quarter} EPACEMS data from {url}.")
-
-            filename = f"epacems-{year}q{quarter}.csv"
-            file_path = self.download_directory / filename
-            await self.download_file(url=url, file_path=file_path)
-            self.add_to_archive(
-                zip_path=zip_path,
-                filename=filename,
-                blob=file_path.open("rb"),
-            )
-            data_paths_in_archive.add(filename)
-            # Don't want to leave multiple giant CSVs on disk, so delete
-            # immediately after they're safely stored in the ZIP
-            file_path.unlink()
-
-        return ResourceInfo(
-            local_path=zip_path,
-            partitions={
-                "year_quarter": sorted(
-                    [f"{year}q{file.metadata.quarter}" for file in files]
-                ),
-            },
-            layout=ZipLayout(file_paths=data_paths_in_archive),
-        )
+            yield self.get_year_quarter_resource(year, list(files))

@@ -106,8 +106,8 @@ async def test_get_resources_parses_response_and_filters(
     mock_session = _mock_session_get(mocker, response_bytes)
     archiver = archiver_cls(mock_session)
 
-    get_year_resource = mocker.patch.object(
-        archiver, "get_year_resource", mocker.AsyncMock(return_value="resource")
+    get_year_quarter_resource = mocker.patch.object(
+        archiver, "get_year_quarter_resource", mocker.AsyncMock(return_value="resource")
     )
 
     resources = [res async for res in archiver.get_resources()]
@@ -115,10 +115,10 @@ async def test_get_resources_parses_response_and_filters(
     for res in resources:
         await res
 
-    assert get_year_resource.call_count == 2
+    assert get_year_quarter_resource.call_count == 2
 
     calls_by_year = {
-        call.args[0]: call.args[1] for call in get_year_resource.call_args_list
+        call.args[0]: call.args[1] for call in get_year_quarter_resource.call_args_list
     }
     assert set(calls_by_year) == {2020, 2021}
 
@@ -148,16 +148,16 @@ async def test_get_resources_respects_only_years(mocker, archiver_cls, valid_dat
     mock_session = _mock_session_get(mocker, response_bytes)
     archiver = archiver_cls(mock_session, only_years=[2020])
 
-    get_year_resource = mocker.patch.object(
-        archiver, "get_year_resource", mocker.AsyncMock(return_value="resource")
+    get_year_quarter_resource = mocker.patch.object(
+        archiver, "get_year_quarter_resource", mocker.AsyncMock(return_value="resource")
     )
 
     resources = [res async for res in archiver.get_resources()]
     for res in resources:
         await res
 
-    assert get_year_resource.call_count == 1
-    (call,) = get_year_resource.call_args_list
+    assert get_year_quarter_resource.call_count == 1
+    (call,) = get_year_quarter_resource.call_args_list
     assert call.args[0] == 2020
 
 

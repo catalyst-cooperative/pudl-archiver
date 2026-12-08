@@ -1,17 +1,15 @@
 """Download EPAMATS data."""
 
-import os
 from collections.abc import Iterable
-from typing import ClassVar
-
-from pydantic import ValidationError
 
 from pudl_archiver.archivers.classes import (
-    AbstractDatasetArchiver,
     ArchiveAwaitable,
     ResourceInfo,
 )
-from pudl_archiver.archivers.epa.epacems import BulkFile
+from pudl_archiver.archivers.epa.epacampdapi import (
+    BulkFile,
+    EpaCampdArchiver,
+)
 from pudl_archiver.frictionless import ZipLayout
 
 
@@ -28,42 +26,26 @@ class CampdFacilityBulkFile(BulkFile):
     metadata: CampdFacilityMetadata
 
 
-class EpaCampdFacilityArchiver(AbstractDatasetArchiver):
-    """EPA CAMPD Facility/Unit data archiver."""
+class EpaCampdFacilityArchiver(EpaCampdArchiver):
+    """Archiver for EPA CAMPD bulk facility data."""
 
     name = "epacampdfacility"
+    bulk_file_type = CampdFacilityBulkFile
 
-    base_url = "https://api.epa.gov/easey/bulk-files/"
-    # Set API key to CEMS key - CEMS and MATS come from the same API
-    parameters: ClassVar[dict[str, str | None]] = {
-        "api_key": os.environ.get("EPACEMS_API_KEY")
-    }
-
-    def __filter_for_complete_metadata(
-        self, files_responses: list[dict]
+    def _filter_bulk_files(
+        self, bulk_files: Iterable[CampdFacilityBulkFile]
     ) -> Iterable[CampdFacilityBulkFile]:
-        """Silently drop files that don't have year/data-subtype/etc."""
-        for f in files_responses:
-            try:
-                yield CampdFacilityBulkFile(**f)
-            except ValidationError:
-                continue
-
-    async def get_resources(self) -> ArchiveAwaitable:
-        """Download EPA MATS resources."""
-        response = await self.get_json(
-            "https://api.epa.gov/easey/camd-services/bulk-files",
-            params=self.parameters,
-        )
-        if "items" not in response:
-            raise AssertionError(f"EPA CAMD API request did not succeed: {response}")
-        bulk_files = self.__filter_for_complete_metadata(response["items"])
-        annual_facility_data = [
+        return [
             file
             for file in bulk_files
             if "Facility" in file.metadata.data_type
             and self.valid_year(file.metadata.year)
         ]
+
+    async def get_resources(self) -> ArchiveAwaitable:
+        """Download EPA MATS resources."""
+        bulk_files = await self._get_bulk_files()
+        annual_facility_data = self._filter_bulk_files(bulk_files)
         self.logger.info(f"Downloading {len(annual_facility_data)} total files.")
         self.logger.debug(f"File info: {annual_facility_data}")
 
