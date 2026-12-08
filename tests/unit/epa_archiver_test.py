@@ -12,9 +12,9 @@ import json
 
 import pytest
 
+from pudl_archiver.archivers.epa.epacampdfacility import EpaCampdFacilityArchiver
 from pudl_archiver.archivers.epa.epacems import EpaCemsArchiver
 from pudl_archiver.archivers.epa.epamats import EpaMatsArchiver
-from pudl_archiver.archivers.epa.epacampdfacility import EpaCampdFacilityArchiver
 
 
 def _bulk_file(
