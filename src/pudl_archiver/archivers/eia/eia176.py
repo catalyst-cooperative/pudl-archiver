@@ -210,7 +210,9 @@ class Eia176Archiver(EiaNGQVArchiver):
                 if dataframe.empty and report.report_code == "RP6":
                     # The company list is expected to not have data in a known number of years.
                     # Skip uploading an empty file for these known years.
-                    assert year in ["2000", "2001", "2019"]
+                    assert year in ["2000", "2001", "2019", "2025"], (
+                        f"Company list not found in {year}"
+                    )
                     self.logger.warning(
                         f"No data found for {year} {report.report_code}"
                     )

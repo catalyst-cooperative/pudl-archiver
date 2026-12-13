@@ -1,5 +1,6 @@
 """Core routines for archiving raw data packages."""
 
+import asyncio
 import logging
 import tempfile
 from collections.abc import Callable
@@ -135,17 +136,26 @@ async def orchestrate_run(
 
     # Download resources and add to archive
     run_exception = None
+    # Stop before something else, like a CI job time limit, kills the process, so
+    # that there is still a run summary for a retry to resume from.
+    max_minutes = run_settings.max_run_minutes
+    deadline = asyncio.timeout(None if max_minutes is None else max_minutes * 60)
     try:
-        async for name, resource in downloader.download_all_resources(
-            skip_partitions.values(),
-        ):
-            resources[name] = resource
-            draft = await draft.add_resource(name, resource)
-            if (checksum := draft.get_checksum(name)) is not None:
-                uploaded_checksums[name] = checksum
+        async with deadline:
+            async for name, resource in downloader.download_all_resources(
+                skip_partitions.values(),
+            ):
+                resources[name] = resource
+                draft = await draft.add_resource(name, resource)
+                if (checksum := draft.get_checksum(name)) is not None:
+                    uploaded_checksums[name] = checksum
     except Exception as e:
-        run_exception = e
-        logger.exception("Error downloading resources")
+        run_exception = (
+            TimeoutError(f"Reached the run time limit of {max_minutes:g} minutes")
+            if deadline.expired()
+            else e
+        )
+        logger.exception(f"Error downloading resources: {run_exception}")
 
     if run_exception is not None:
         # The new version is incomplete, and we don't know what it should contain, so

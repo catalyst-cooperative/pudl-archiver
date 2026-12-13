@@ -175,6 +175,33 @@ async def test_a_draft_marked_incomplete_cannot_be_published(fake_archive, mocke
 
 
 @pytest.mark.asyncio
+async def test_run_that_reaches_its_time_limit_can_be_retried(fake_archive):
+    """The run stops itself, and says what it uploaded before it ran out of time."""
+    summary_file, settings = fake_archive.prepare(
+        V1, 1, initialize=True, fail="hanging"
+    )
+    settings.max_run_minutes = 0.01
+    with pytest.raises(RuntimeError, match="run time limit of 0.01 minutes"):
+        await archive_dataset("pudl_test", settings)
+    failed = fake_archive.load(summary_file)
+    assert set(failed.successful_partitions) == {"a.txt"}
+    assert set(failed.uploaded_checksums) == {"a.txt"}
+    fake_archive.downloaded.clear()
+
+    # A retry inherits the settings of the failed run, including `initialize`
+    summary_file, settings = fake_archive.prepare(V1, 2, initialize=True)
+    await archive_dataset(
+        "pudl_test",
+        settings,
+        skip_partitions=failed.successful_partitions,
+        skip_checksums=failed.uploaded_checksums,
+    )
+
+    assert fake_archive.load(summary_file).success
+    assert fake_archive.downloaded == ["b.txt"]
+
+
+@pytest.mark.asyncio
 async def test_first_run_that_fails_is_marked_incomplete_too(fake_archive):
     """Without a previous version, there is no datapackage.json to leave either."""
     summary_file, settings = fake_archive.prepare(
