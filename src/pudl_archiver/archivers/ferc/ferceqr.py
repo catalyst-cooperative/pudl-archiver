@@ -5,6 +5,7 @@ import logging
 import re
 from pathlib import Path
 
+import aiohttp
 import pandas as pd
 from playwright.async_api import Error as PlaywrightError
 from playwright.async_api import async_playwright
@@ -21,6 +22,10 @@ logger = logging.getLogger(f"catalystcoop.{__name__}")
 YEAR_QUARTER_PATT = re.compile(r"CSV_(\d{4})_Q(\d).zip")
 FILE_NAME_PATT = re.compile(r"ferceqr-(\d{4}q\d)\.zip")
 FIRST_YEAR_QUARTER = "2013q3"
+# The session's default limits a whole request to 10 minutes, which is too short for
+# files of several GB. Only give up on a download if it stops receiving data. Uploads
+# block the event loop, so allow for pauses much longer than a network hiccup.
+DOWNLOAD_TIMEOUT = aiohttp.ClientTimeout(total=None, sock_connect=60, sock_read=5 * 60)
 
 
 class FercEQRArchiver(AbstractDatasetArchiver):
@@ -46,7 +51,10 @@ class FercEQRArchiver(AbstractDatasetArchiver):
     """
 
     name = "ferceqr"
-    concurrency_limit = 1
+    # Each quarter is up to ~4 GB and growing. Three fit within the 14 GB of disk
+    # that GitHub documents for its runners (82 GB was free in December 2026), so
+    # check the space available before raising this.
+    concurrency_limit = 3
     directory_per_resource_chunk = True
     max_wait_time = 36000
 
@@ -170,7 +178,7 @@ class FercEQRArchiver(AbstractDatasetArchiver):
         download_path = (
             self.download_directory / f"ferceqr-{partitions['year_quarter']}.zip"
         )
-        await self.download_zipfile(url, download_path)
+        await self.download_zipfile(url, download_path, timeout=DOWNLOAD_TIMEOUT)
 
         return ResourceInfo(
             local_path=download_path,

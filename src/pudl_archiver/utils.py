@@ -128,6 +128,7 @@ class RunSettings(BaseModel):
     depositor: Depositors = "zenodo"
     depositor_args: dict[str, typing.Any] = {}
     retry_run: str | None = None
+    max_run_minutes: float | None = None
 
 
 def compute_md5(file_path: UPath) -> str:

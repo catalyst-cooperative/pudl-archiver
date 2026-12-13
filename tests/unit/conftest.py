@@ -1,5 +1,6 @@
 """Unit test configuration."""
 
+import asyncio
 import json
 import os
 from pathlib import Path
@@ -95,7 +96,8 @@ class FakeArchive:
             run_number: Used to name the summary file of the run.
             initialize: Whether this is the first run, which creates the deposition.
             fail: Make the archiver fail "finding" the files, before downloading any
-                of them, or "downloading" the last one.
+                of them, or "downloading" the last one. "hanging" makes the download
+                of the last one never finish.
             auto_publish: Whether to publish the archive if it is valid.
 
         Returns:
@@ -122,6 +124,8 @@ class FakeArchive:
             async def get_file(self, filename, contents, partitions):
                 if fail == "downloading" and filename == list(files)[-1]:
                     raise RuntimeError("the download of b.txt failed")
+                if fail == "hanging" and filename == list(files)[-1]:
+                    await asyncio.Event().wait()
                 contents, extra = (
                     contents if isinstance(contents, tuple) else (contents, {})
                 )

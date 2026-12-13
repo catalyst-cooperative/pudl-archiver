@@ -186,6 +186,12 @@ pudl_archiver retry-run {run_summary_json_file}
 This command will inherit all settings from the previous run except `--auto-publish` to
 avoid accidental publication.
 
+A run that is killed, for example by a CI job time limit, writes no run summary. To
+avoid that, set `--max-run-minutes` (or `PUDL_ARCHIVER_MAX_RUN_MINUTES`) on
+`archive fsspec` or `retry-run`. When the time is up, the run stops downloading and
+fails normally, so it can be retried. An upload that is in progress isn't interrupted,
+so leave a margin.
+
 A run that fails leaves its draft deposition holding the files that it uploaded, so that
 a retry can resume from them. The draft is marked as incomplete: it contains a file called
 `INCOMPLETE_DO_NOT_PUBLISH.txt` that says why the run failed, it has no `datapackage.json`,
