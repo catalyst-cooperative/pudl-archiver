@@ -409,6 +409,10 @@ class AbstractDatasetArchiver(ABC):
         response = await retry_async(
             self.session.post if post else self.session.get, args=[url], kwargs=kwargs
         )
+        if (
+            isinstance(response.status, int) and response.status >= 400
+        ):  # Avoid instances of mocked response
+            raise ValueError(f"{response.status} status code received.")
         response_bytes = await retry_async(response.read)
         try:
             json_obj = json.loads(response_bytes.decode("utf-8"))
@@ -435,6 +439,11 @@ class AbstractDatasetArchiver(ABC):
             filter_pattern: If present, only return links that contain pattern.
             verify: Verify ssl certificate (EPACEMS https source has bad certificate).
             headers: Additional headers to send in the GET request.
+
+        Raises:
+            aiohttp.ClientResponseError: if the page still returns an HTTP error after
+                retrying. Otherwise an error page, which has none of the links, would
+                look like a page whose links have changed.
         """
         # Parse web page to get all hyperlinks
         response = await retry_async(
@@ -442,6 +451,7 @@ class AbstractDatasetArchiver(ABC):
             args=[url],
             kwargs={
                 "ssl": verify,
+                "raise_for_status": True,
                 **({"headers": headers} if headers is not None else {}),
             },
         )
@@ -685,9 +695,6 @@ class AbstractDatasetArchiver(ABC):
         if partition_to_test:
             if len(partition_to_test) == 1:
                 interval = VALID_PARTITION_RANGES[partition_to_test[0]]
-                expected_date_range = pd.date_range(
-                    min(dataset_partitions), max(dataset_partitions), freq=interval
-                )
                 if partition_to_test[0] == "year_quarter":
                     # "1995q1"-style strings have no fast vectorized parser in
                     # pandas, so use PeriodIndex instead of to_datetime to
@@ -700,12 +707,17 @@ class AbstractDatasetArchiver(ABC):
                     observed_date_range = pd.to_datetime(
                         dataset_partitions, format="%Y-%m"
                     )
+                # Build the expected range from the parsed dates: passing "1995q1"
+                # strings straight to date_range is deprecated in pandas 3.
+                expected_date_range = pd.date_range(
+                    observed_date_range.min(), observed_date_range.max(), freq=interval
+                )
                 diff = expected_date_range.difference(observed_date_range)
 
                 if observed_date_range.has_duplicates:
                     success = False
                     note = [
-                        f"Partition contains duplicate time periods of data: f{observed_date_range.duplicated()}"
+                        f"Partition contains duplicate time periods of data: {sorted(set(observed_date_range[observed_date_range.duplicated()].strftime('%Y-%m-%d')))}"
                     ]
                 elif not diff.empty:
                     success = False
@@ -913,8 +925,9 @@ class AbstractDatasetArchiver(ABC):
 
             # If requested, create a new temporary directory per resource chunk
             if self.directory_per_resource_chunk:
-                tmp_dir = tempfile.TemporaryDirectory()
-                self.download_directory = Path(tmp_dir.name)
+                # Replacing the manager deletes the previous directory and its files
+                self.download_directory_manager = tempfile.TemporaryDirectory()
+                self.download_directory = Path(self.download_directory_manager.name)
                 self.logger.info(f"New download directory {self.download_directory}")
 
         # subclass cleanup when necessary
