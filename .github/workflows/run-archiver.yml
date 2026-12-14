@@ -27,6 +27,11 @@ on:
         default: false
         required: false
         type: boolean
+      initialize:
+        description: "Initialize an entirely new archive on Zenodo?"
+        default: false
+        required: true
+        type: boolean
   schedule:
     - cron: "21 10 1 * *" # 10:21 AM UTC, first of every month - run all PUDL archivers
     - cron: "21 10 * * 0" # 10:21 AM UTC, every Sunday - run all PUDL archivers
@@ -185,7 +190,7 @@ jobs:
         # enabling us to see whether or not the pudl_archiver run failed.
         run: |
           set -o pipefail
-          pixi run pudl_archiver archive zenodo ${{ matrix.dataset }} --clobber-unchanged 2>&1 | tee ${{ matrix.dataset }}_log.txt
+          pixi run pudl_archiver archive zenodo ${{ matrix.dataset }} ${{ inputs.initialize && '--initialize' || '' }} --clobber-unchanged 2>&1 | tee ${{ matrix.dataset }}_log.txt
 
       - name: Run sandbox archiver for ${{ matrix.dataset }}
         env:
