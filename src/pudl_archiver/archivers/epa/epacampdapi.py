@@ -45,7 +45,7 @@ class BulkFile(BaseModel):
 
 
 class EpaCampdArchiver(AbstractDatasetArchiver):
-    """Shared implementation for EPA CAMD bulk-file archives."""
+    """Shared implementation for EPA CAMPD bulk-file archives."""
 
     base_url = "https://api.epa.gov/easey/bulk-files/"
     parameters: ClassVar[dict[str, str | None]] = {
@@ -57,7 +57,13 @@ class EpaCampdArchiver(AbstractDatasetArchiver):
     def _filter_for_complete_metadata(
         self, files_responses: list[dict]
     ) -> Iterable[BulkFile]:
-        """Silently discard API items that do not match this archive's model."""
+        """Silently discard API items that do not match this archive's model.
+
+        Each archiver has a slightly different model of what the responses should
+        look like and is expected to silently skip records that don't meet this
+        format (e.g. for the emissions data, the per-state-year aggregate files,
+        which have no "quarter" field).
+        """
         for response in files_responses:
             try:
                 yield self.bulk_file_type(**response)
@@ -65,6 +71,10 @@ class EpaCampdArchiver(AbstractDatasetArchiver):
                 continue
 
     async def _get_bulk_files(self) -> Iterable[BulkFile]:
+        if self.parameters.get("api_key") is None:
+            raise ValueError(
+                "Need to set an API key as an env var called EPACEMS_API_KEY."
+            )
         response = await self.get_json(
             "https://api.epa.gov/easey/camd-services/bulk-files",
             params=self.parameters,

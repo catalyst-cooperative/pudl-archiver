@@ -1,4 +1,4 @@
-"""Download EPAMATS data."""
+"""Download EPA CAMPD facility data."""
 
 from collections.abc import Iterable
 
@@ -14,7 +14,11 @@ from pudl_archiver.frictionless import ZipLayout
 
 
 class CampdFacilityMetadata(BulkFile.Metadata):
-    """Unlike the other two data sources, we expect these fields to be blank."""
+    """Metadata for bulk facility data files.
+
+    Unlike the bulk file metadata for CEMS and MATS, facility
+    metadata is not expected to have quarter or subtype fields.
+    """
 
     quarter: str | None = None
     data_sub_type: str | None = None
