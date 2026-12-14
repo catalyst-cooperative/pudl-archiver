@@ -68,6 +68,7 @@ epacamd_eia:
   production_doi: 10.5281/zenodo.6633769
   sandbox_doi: 10.5072/zenodo.3136
 epacampdfacility:
+  production_doi: 10.5281/zenodo.25206479
   sandbox_doi: 10.5072/zenodo.657100
 epacems:
   production_doi: 10.5281/zenodo.10233185
