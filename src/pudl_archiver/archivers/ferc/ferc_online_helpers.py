@@ -16,9 +16,12 @@ async def get_resources_for_form(
     years: list[int],
     partitions_base: dict[str, Any],
     download_directory: Path,
-) -> ResourceInfo:
-    """Download a resource corresponding to a single year/form combo from ferc online app."""
+) -> list[ResourceInfo]:
+    """Download a resource for each year of a form from the ferc online app."""
     logger.info(f"Downloading the following years for ferc{ferc_form}: {years}")
+    if not years:
+        # Don't depend on the website being up if there's nothing to download
+        return []
     async with async_playwright() as pw:
         browser = await pw.webkit.launch(headless=True)
         context = await browser.new_context()
