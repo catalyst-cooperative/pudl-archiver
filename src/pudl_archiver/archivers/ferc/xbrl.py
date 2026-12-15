@@ -6,6 +6,7 @@ import io
 import json
 import logging
 import re
+import time
 import zipfile
 from collections import defaultdict
 from collections.abc import Callable
@@ -45,6 +46,73 @@ to this URL to specify the month and year desired.
 
 Year = Annotated[int, Field(ge=1994, le=datetime.datetime.now(tz=datetime.UTC).year)]
 """Constrained pydantic integer type with all years containing XBRL data."""
+
+RSS_FEED_ATTEMPTS = 5
+"""How many times to try fetching an RSS feed before giving up."""
+
+RSS_FEED_RETRY_BASE_S = 2
+"""Seconds to wait before retrying an RSS feed, doubling after each failure."""
+
+
+class FercResponseError(RuntimeError):
+    """Raised when FERC's servers return something other than what we asked for.
+
+    FERC's servers intermittently respond with an HTTP 200 and an HTML page saying
+    "Request Rejected" instead of the requested RSS feed. Treating that as the feed
+    would silently drop filings from an archive.
+    """
+
+
+def _check_feed(url: str, parsed: feedparser.FeedParserDict) -> None:
+    """Raise FercResponseError unless ``parsed`` is the RSS feed at ``url``.
+
+    ``feedparser.parse()`` never raises for a failed request or a response which
+    isn't a feed. It returns zero entries instead, which we couldn't tell apart from
+    a month without filings. A real feed has a recognized format ``version`` even
+    if it's empty.
+    """
+    status = parsed.get("status")
+    if status is not None and status >= 400:
+        raise FercResponseError(f"{url} responded with HTTP status {status}.")
+    problem = parsed.get("bozo_exception") if parsed.get("bozo") else None
+    # Minor problems like a mismatched encoding declaration don't affect the entries
+    minor = isinstance(problem, feedparser.exceptions.ThingsNobodyCaresAboutButMe)
+    if not parsed.get("version") or (problem is not None and not minor):
+        raise FercResponseError(
+            f"{url} did not respond with a valid RSS feed ({problem!r}). Possibly "
+            "FERC's servers rejected the request and returned an HTML page."
+        )
+
+
+def _parse_feed(
+    url: str,
+    attempts: int = RSS_FEED_ATTEMPTS,
+    retry_base_s: float = RSS_FEED_RETRY_BASE_S,
+) -> feedparser.FeedParserDict:
+    """Fetch and parse an RSS feed, retrying if FERC doesn't return a valid feed.
+
+    Args:
+        url: URL of the feed.
+        attempts: How many times to try before giving up.
+        retry_base_s: Seconds to wait before the first retry, doubling each time.
+
+    Raises:
+        FercResponseError: If none of the attempts returned a valid feed.
+    """
+    for attempt in range(1, attempts + 1):
+        parsed = feedparser.parse(url)
+        try:
+            _check_feed(url, parsed)
+        except FercResponseError as error:
+            if attempt == attempts:
+                raise
+            delay = retry_base_s * 2 ** (attempt - 1)
+            logger.warning(f"Try #{attempt} failed, retrying in {delay}s: {error}")
+            # Indexing is synchronous, and already blocks while feedparser fetches
+            time.sleep(delay)
+        else:
+            return parsed
+    raise AssertionError("unreachable: attempts is at least 1")  # pragma: no cover
 
 
 def _get_rss_feeds() -> list[str]:
@@ -162,7 +230,7 @@ class IndexedFilings(BaseModel):
         logger.info("Indexing filings available in all RSS feeds")
         for feed in rss_feeds:
             logger.info(f"Parsing RSS feed: {feed}")
-            parsed_feed = feedparser.parse(feed)
+            parsed_feed = _parse_feed(feed)
 
             for entry in parsed_feed.entries:
                 # Validate FERC form name
