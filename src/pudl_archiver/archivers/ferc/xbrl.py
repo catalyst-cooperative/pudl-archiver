@@ -6,6 +6,7 @@ import io
 import json
 import logging
 import re
+import time
 import zipfile
 from collections import defaultdict
 from collections.abc import Callable
@@ -13,6 +14,7 @@ from enum import Enum
 from pathlib import Path
 from typing import Annotated
 from urllib.parse import urlparse
+from xml.etree import ElementTree as Et
 from zipfile import ZIP_DEFLATED
 
 import aiohttp
@@ -45,6 +47,79 @@ to this URL to specify the month and year desired.
 
 Year = Annotated[int, Field(ge=1994, le=datetime.datetime.now(tz=datetime.UTC).year)]
 """Constrained pydantic integer type with all years containing XBRL data."""
+
+RSS_FEED_ATTEMPTS = 5
+"""How many times to try fetching an RSS feed before giving up."""
+
+RSS_FEED_RETRY_BASE_S = 2
+"""Seconds to wait before retrying an RSS feed, doubling after each failure."""
+
+SCHEMA_ROOT = "{http://www.w3.org/2001/XMLSchema}schema"
+"""Root element of an XML schema (``.xsd``) document."""
+
+LINKBASE_ROOT = "{http://www.xbrl.org/2003/linkbase}linkbase"
+"""Root element of an XBRL linkbase (``.xml``) document."""
+
+
+class FercResponseError(RuntimeError):
+    """Raised when FERC's servers return something other than what we asked for.
+
+    FERC's servers intermittently respond with an HTTP 200 and an HTML page saying
+    "Request Rejected" instead of the requested feed or document. Treating that as
+    the data would silently drop filings or taxonomy files from an archive.
+    """
+
+
+def _check_feed(url: str, parsed: feedparser.FeedParserDict) -> None:
+    """Raise FercResponseError unless ``parsed`` is the RSS feed at ``url``.
+
+    ``feedparser.parse()`` never raises for a failed request or a response which
+    isn't a feed. It returns zero entries instead, which we couldn't tell apart from
+    a month without filings. A real feed has a recognized format ``version`` even
+    if it's empty.
+    """
+    status = parsed.get("status")
+    if status is not None and status >= 400:
+        raise FercResponseError(f"{url} responded with HTTP status {status}.")
+    problem = parsed.get("bozo_exception") if parsed.get("bozo") else None
+    # Minor problems like a mismatched encoding declaration don't affect the entries
+    minor = isinstance(problem, feedparser.exceptions.ThingsNobodyCaresAboutButMe)
+    if not parsed.get("version") or (problem is not None and not minor):
+        raise FercResponseError(
+            f"{url} did not respond with a valid RSS feed ({problem!r}). Possibly "
+            "FERC's servers rejected the request and returned an HTML page."
+        )
+
+
+def _parse_feed(
+    url: str,
+    attempts: int = RSS_FEED_ATTEMPTS,
+    retry_base_s: float = RSS_FEED_RETRY_BASE_S,
+) -> feedparser.FeedParserDict:
+    """Fetch and parse an RSS feed, retrying if FERC doesn't return a valid feed.
+
+    Args:
+        url: URL of the feed.
+        attempts: How many times to try before giving up.
+        retry_base_s: Seconds to wait before the first retry, doubling each time.
+
+    Raises:
+        FercResponseError: If none of the attempts returned a valid feed.
+    """
+    for attempt in range(1, attempts + 1):
+        parsed = feedparser.parse(url)
+        try:
+            _check_feed(url, parsed)
+        except FercResponseError as error:
+            if attempt == attempts:
+                raise
+            delay = retry_base_s * 2 ** (attempt - 1)
+            logger.warning(f"Try #{attempt} failed, retrying in {delay}s: {error}")
+            # Indexing is synchronous, and already blocks while feedparser fetches
+            time.sleep(delay)
+        else:
+            return parsed
+    raise AssertionError("unreachable: attempts is at least 1")  # pragma: no cover
 
 
 def _get_rss_feeds() -> list[str]:
@@ -162,7 +237,7 @@ class IndexedFilings(BaseModel):
         logger.info("Indexing filings available in all RSS feeds")
         for feed in rss_feeds:
             logger.info(f"Parsing RSS feed: {feed}")
-            parsed_feed = feedparser.parse(feed)
+            parsed_feed = _parse_feed(feed)
 
             for entry in parsed_feed.entries:
                 # Validate FERC form name
@@ -220,6 +295,53 @@ class FilingMetadata(BaseModel):
         )
 
 
+def _check_taxonomy_document(url: str, data: bytes) -> None:
+    """Raise FercResponseError unless ``data`` is the taxonomy document at ``url``.
+
+    Schemas and linkbases must be complete XML documents with the matching root
+    element. HTML can be well-formed XML, so that has to be checked too. Other types
+    of document just can't look like an HTML page.
+    """
+    expected_root = {".xsd": SCHEMA_ROOT, ".xml": LINKBASE_ROOT}.get(
+        Path(urlparse(url).path).suffix.lower()
+    )
+    if expected_root is None:
+        if b"<html" in data[:1024].lower():
+            raise FercResponseError(f"{url} responded with an HTML page.")
+        return
+    try:
+        root = Et.fromstring(data)  # noqa: S314
+    except Et.ParseError as error:
+        raise FercResponseError(
+            f"{url} did not respond with a complete XML document ({error}). Possibly "
+            "FERC's servers rejected the request and returned an HTML page."
+        ) from error
+    if root.tag != expected_root:
+        raise FercResponseError(
+            f"{url} responded with a document with root element {root.tag}, "
+            f"but {expected_root} was expected."
+        )
+
+
+async def _fetch_taxonomy_document(session: aiohttp.ClientSession, url: str) -> bytes:
+    """Download and check a single taxonomy document, without retrying."""
+    async with session.get(url, raise_for_status=True) as response:
+        data = await response.content.read()
+    _check_taxonomy_document(url, data)
+    return data
+
+
+async def _download_taxonomy_document(
+    session: aiohttp.ClientSession, url: str
+) -> bytes:
+    """Download a taxonomy document, retrying if FERC doesn't return a valid one."""
+    return await retry_async(
+        _fetch_taxonomy_document,
+        args=[session, url],
+        retry_on=(aiohttp.ClientError, asyncio.TimeoutError, FercResponseError),
+    )
+
+
 async def archive_taxonomies(
     taxonomies_referenced: set[str],
     form: FercForm,
@@ -272,9 +394,8 @@ async def archive_taxonomies(
                     if not url_parsed.netloc.endswith("ferc.gov"):
                         continue
 
-                    # Download file
-                    response = await retry_async(session.get, args=[url])
-                    response_bytes = await retry_async(response.content.read)
+                    # Download file, making sure it isn't an error page
+                    response_bytes = await _download_taxonomy_document(session, url)
                     path = Path(url_parsed.path).relative_to("/")
                     archive_files.add(path)
 
