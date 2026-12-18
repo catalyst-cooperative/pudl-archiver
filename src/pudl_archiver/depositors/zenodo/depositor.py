@@ -27,7 +27,7 @@ from pudl_archiver.frictionless import (
     Partitions,
     Resource,
 )
-from pudl_archiver.utils import RunSettings, Url, retry_async
+from pudl_archiver.utils import USER_AGENT, RunSettings, Url, retry_async
 
 from .entities import (
     Deposition,
@@ -420,10 +420,8 @@ class ZenodoAPIClient(DepositorAPIClient):
 
     @property
     def user_agent(self):
-        """Define a custom pudl-archiver user agent to sign Zenodo requests."""
-        return (
-            "pudl-archiver/1.0 (https://github.com/catalyst-cooperative/pudl-archiver)"
-        )
+        """Sign Zenodo requests with the same user agent as all our other requests."""
+        return USER_AGENT
 
     @property
     def auth_write(self):

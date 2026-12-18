@@ -12,6 +12,7 @@ from pudl_archiver.frictionless import Partitions
 from pudl_archiver.orchestrator import orchestrate_metadata_archive, orchestrate_run
 from pudl_archiver.utils import (
     PRODUCTION_FSSPEC_DEPOSITION_ROOTS,
+    USER_AGENT,
     RunSettings,
     is_production_deposition_path,
 )
@@ -79,6 +80,7 @@ def _make_session() -> aiohttp.ClientSession:
         connector=connector,
         raise_for_status=False,
         timeout=aiohttp.ClientTimeout(total=10 * 60),
+        headers={"User-Agent": USER_AGENT},
     )
 
 

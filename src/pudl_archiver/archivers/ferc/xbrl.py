@@ -19,14 +19,14 @@ from zipfile import ZIP_DEFLATED
 
 import aiohttp
 import feedparser
-from arelle import Cntlr, ModelManager, ModelXbrl
 from dateutil import rrule
 from pydantic import BaseModel, Field, HttpUrl, model_validator
 from tqdm import tqdm
 
+from ferc_xbrl_extractor.arelle_interface import load_validated_taxonomy
 from pudl_archiver.archivers.classes import ResourceInfo
 from pudl_archiver.frictionless import ZipLayout
-from pudl_archiver.utils import add_to_archive_stable_hash, retry_async
+from pudl_archiver.utils import USER_AGENT, add_to_archive_stable_hash, retry_async
 
 logger = logging.getLogger(f"catalystcoop.{__name__}")
 
@@ -328,90 +328,6 @@ def _log_unexpected_host(url: str) -> None:
         logger.warning(f"Skipping taxonomy file from an unexpected host: {url}")
 
 
-class TaxonomyLoadError(RuntimeError):
-    """Arelle could not load every FERC file that makes up a taxonomy."""
-
-
-class LoadedTaxonomy:
-    """A taxonomy loaded by Arelle, with the controller that loaded it.
-
-    Use as a context manager, so that the model and controller are both closed (and the
-    controller's log handler removed) once the taxonomy has been archived.
-    """
-
-    def __init__(self, cntlr: Cntlr.Cntlr, model: ModelXbrl.ModelXbrl):
-        """Hold the controller and the taxonomy model it loaded."""
-        self.cntlr = cntlr
-        self.model = model
-
-    def close(self) -> None:
-        """Close the taxonomy model, then the controller and its log handler."""
-        try:
-            self.model.close()
-        finally:
-            self.cntlr.close()
-
-    def __enter__(self) -> ModelXbrl.ModelXbrl:
-        """Return the taxonomy model."""
-        return self.model
-
-    def __exit__(self, *exc_info) -> None:
-        """Close the model and controller."""
-        self.close()
-
-
-def _load_taxonomy(taxonomy_entry_point: str) -> LoadedTaxonomy:
-    """Use Arelle to load a taxonomy, and every file it references.
-
-    When Arelle can't load one of the files that make up a taxonomy (e.g. because a
-    download failed), it logs a ``FileNotLoadable`` error and carries on without it,
-    rather than raising. The taxonomy would then be archived with that file silently
-    missing, so raise instead, which lets the caller retry. Only FERC's own files count:
-    the generic XBRL files a taxonomy references from other hosts aren't archived.
-
-    Every failure is retried, because we can't reliably tell a file that is missing for
-    good from a transient refusal. As of November 2026, FERC's server answers a GET for a
-    missing taxonomy file with HTTP 400 and the body ``{"reason":"File Not Found."}``
-    (not 404), it reportedly also uses 400 rather than 429 when rate-limiting, and a HEAD
-    request for a missing file returns 200. So neither a status code nor a HEAD probe
-    distinguishes the two; only the body of a GET would, and Arelle doesn't expose it.
-    A missing file therefore fails the run once the retries are used up.
-
-    Each attempt uses its own controller. If the taxonomy can't be loaded, the model
-    and controller are closed before raising, so failed attempts don't accumulate open
-    models or log handlers.
-
-    Args:
-        taxonomy_entry_point: URL of the file that is the entry point to the taxonomy.
-    """
-    cntlr = Cntlr.Cntlr()
-    cntlr.startLogging(logFileName="logToPrint")
-    loaded = None
-    try:
-        model_manager = ModelManager.initialize(cntlr)
-        loaded = LoadedTaxonomy(
-            cntlr, ModelXbrl.load(model_manager, taxonomy_entry_point)
-        )
-        # Arelle maps each file it had trouble with to whether it was blocked from loading
-        unloadable = sorted(
-            url
-            for url, blocked in loaded.model.urlUnloadableDocs.items()
-            if blocked and _is_ferc_taxonomy_url(url)
-        )
-        if unloadable:
-            raise TaxonomyLoadError(
-                f"Arelle could not load {len(unloadable)} file(s) of the taxonomy "
-                f"{taxonomy_entry_point}: {', '.join(unloadable)}"
-            )
-    except BaseException:
-        if loaded is not None:
-            loaded.close()
-        else:
-            cntlr.close()
-        raise
-    return loaded
-
-
 def _check_taxonomy_document(url: str, data: bytes) -> None:
     """Raise FercResponseError unless ``data`` is the taxonomy document at ``url``.
 
@@ -488,11 +404,14 @@ async def archive_taxonomies(
         for taxonomy_entry_point in sorted(taxonomies_referenced):
             logger.info(f"Archiving {taxonomy_entry_point}.")
 
-            # Use Arelle to parse taxonomy
+            # Use Arelle to parse the taxonomy. The extractor's loader checks that
+            # Arelle could read every document, and retries failed loads itself, so
+            # we only retry the errors it doesn't (a missing file in Arelle's cache).
             loaded = await retry_async(
                 asyncio.to_thread,
-                args=[_load_taxonomy, taxonomy_entry_point],
-                retry_on=(FileNotFoundError, FileExistsError, TaxonomyLoadError),
+                args=[load_validated_taxonomy, taxonomy_entry_point],
+                kwargs={"user_agent": USER_AGENT},
+                retry_on=(FileNotFoundError,),
             )
 
             # Loop through all files and save to appropriate location in archive
