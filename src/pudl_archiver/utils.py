@@ -43,6 +43,13 @@ def is_production_deposition_path(source_path: str) -> bool:
     )
 
 
+USER_AGENT = (
+    "pudl-archiver/1.0 (+https://github.com/catalyst-cooperative/pudl-archiver; "
+    "pudl@catalyst.coop)"
+)
+"""Identifies the archiver, and says how to reach us, to the servers we download from."""
+
+
 async def retry_async(
     async_func: Callable[..., Awaitable[typing.Any]],
     args: list | None = None,

@@ -127,6 +127,10 @@ pudl_archiver = { path = ".", editable = true }
 # Keep this version in sync with the Playwright container image tag in the CI workflows
 # (mcr.microsoft.com/playwright:v<version>-noble in .github/workflows/).
 playwright = "==1.66.0"
+# TEMPORARY: the extractor's validated taxonomy loader isn't in a release yet, so install
+# it from the branch of ferc-xbrl-extractor PR #484. Once that is released and on
+# conda-forge, replace this with a conda dependency on catalystcoop.ferc_xbrl_extractor.
+"catalystcoop.ferc_xbrl_extractor" = { git = "https://github.com/catalyst-cooperative/ferc-xbrl-extractor.git", branch = "fxe-public-taxonomy-loader" }
 
 [tool.pixi.environments]
 default = { features = ["dev"] }
@@ -177,7 +181,6 @@ ci = { depends-on = [
 [tool.pixi.dependencies]
 aiobotocore = ">=3.9.2"
 aiohttp = ">=3.14.3"
-arelle-release = ">=2.46.0"
 beautifulsoup4 = ">=4.15.0"
 botocore = ">=1.43.106"
 click = ">=8.5.0"

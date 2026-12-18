@@ -260,23 +260,16 @@ async def test_download_taxonomy_document_gives_up_on_rejected_responses(
 
 @pytest.fixture
 def fake_taxonomy(mocker):
-    """Make Arelle load a taxonomy of two FERC documents and one from elsewhere."""
+    """Make the extractor load a taxonomy of two FERC documents and one from elsewhere."""
     documents = [
         f"{TAXONOMY_URL}/form-1_2022-01-01.xsd",
         f"{TAXONOMY_URL}/form-1_2022-01-01_pre.xml",
         "http://www.xbrl.org/2003/xbrl-instance-2003-12-31.xsd",
     ]
-    mocker.patch.object(xbrl.Cntlr, "Cntlr")
-    mocker.patch.object(xbrl.ModelManager, "initialize")
-    mocker.patch.object(
-        xbrl.ModelXbrl,
-        "load",
-        return_value=SimpleNamespace(
-            urlDocs=dict.fromkeys(documents),
-            urlUnloadableDocs={},
-            close=mocker.Mock(),
-        ),
-    )
+    loaded = mocker.MagicMock()
+    loaded.__enter__.return_value = SimpleNamespace(urlDocs=dict.fromkeys(documents))
+    mocker.patch.object(xbrl, "load_validated_taxonomy", return_value=loaded)
+    mocker.patch.object(xbrl, "load_validated_taxonomy_from_archive")
     return documents[0]
 
 
