@@ -15,7 +15,8 @@ coverage.xml
 node_modules/*
 
 # pixi environments
-.pixi
+.pixi/*
+!.pixi/config.toml
 *.egg-info
 
 *_run_summary.json

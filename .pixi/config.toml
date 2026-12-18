@@ -1,0 +1,6 @@
+# When pixi writes a version requirement (`pixi add`, `pixi upgrade`), use `>=latest`
+# with no upper bound, instead of its default `>=latest,<next-major`. We take the most
+# recent version of every package, and the weekly lockfile update PR shows any
+# incompatibility. If a release is known to be broken, add an upper bound by hand,
+# with a comment saying why.
+pinning-strategy = "latest-up"
