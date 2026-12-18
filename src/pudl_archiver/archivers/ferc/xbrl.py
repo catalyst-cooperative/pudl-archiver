@@ -28,6 +28,12 @@ from ferc_xbrl_extractor.arelle_interface import (
     load_validated_taxonomy_from_archive,
 )
 from pudl_archiver.archivers.classes import ResourceInfo
+from pudl_archiver.archivers.ferc.blocking import (
+    FercBlockedError,
+    FercResponseError,
+    blocked_message,
+    describe_block,
+)
 from pudl_archiver.frictionless import ZipLayout
 from pudl_archiver.utils import USER_AGENT, add_to_archive_stable_hash, retry_async
 
@@ -64,15 +70,6 @@ LINKBASE_ROOT = "{http://www.xbrl.org/2003/linkbase}linkbase"
 """Root element of an XBRL linkbase (``.xml``) document."""
 
 
-class FercResponseError(RuntimeError):
-    """Raised when FERC's servers return something other than what we asked for.
-
-    FERC's servers intermittently respond with an HTTP 200 and an HTML page saying
-    "Request Rejected" instead of the requested feed or document. Treating that as
-    the data would silently drop filings or taxonomy files from an archive.
-    """
-
-
 def _check_feed(url: str, parsed: feedparser.FeedParserDict) -> None:
     """Raise FercResponseError unless ``parsed`` is the RSS feed at ``url``.
 
@@ -82,6 +79,9 @@ def _check_feed(url: str, parsed: feedparser.FeedParserDict) -> None:
     if it's empty.
     """
     status = parsed.get("status")
+    reason = describe_block(status=status, headers=parsed.get("headers"))
+    if reason:
+        raise FercBlockedError(blocked_message(url, reason))
     if status is not None and status >= 400:
         raise FercResponseError(f"{url} responded with HTTP status {status}.")
     problem = parsed.get("bozo_exception") if parsed.get("bozo") else None
@@ -338,6 +338,9 @@ def _check_taxonomy_document(url: str, data: bytes) -> None:
     element. HTML can be well-formed XML, so that has to be checked too. Other types
     of document just can't look like an HTML page.
     """
+    reason = describe_block(text=data[:8192].decode("utf-8", errors="replace"))
+    if reason:
+        raise FercBlockedError(blocked_message(url, reason))
     expected_root = {".xsd": SCHEMA_ROOT, ".xml": LINKBASE_ROOT}.get(
         Path(urlparse(url).path).suffix.lower()
     )
@@ -361,8 +364,14 @@ def _check_taxonomy_document(url: str, data: bytes) -> None:
 
 async def _fetch_taxonomy_document(session: aiohttp.ClientSession, url: str) -> bytes:
     """Download and check a single taxonomy document, without retrying."""
-    async with session.get(url, raise_for_status=True) as response:
-        data = await response.content.read()
+    try:
+        async with session.get(url, raise_for_status=True) as response:
+            data = await response.content.read()
+    except aiohttp.ClientResponseError as error:
+        reason = describe_block(status=error.status, headers=error.headers)
+        if reason:
+            raise FercBlockedError(blocked_message(url, reason)) from error
+        raise
     _check_taxonomy_document(url, data)
     return data
 
@@ -491,11 +500,18 @@ async def _download_filing(
 ) -> bytes:
     """Download a single filing."""
     # Download filing
-    response = await retry_async(
-        session.get,
-        args=[str(filing.download_url)],
-        kwargs={"raise_for_status": True},
-    )
+    url = str(filing.download_url)
+    try:
+        response = await retry_async(
+            session.get,
+            args=[url],
+            kwargs={"raise_for_status": True},
+        )
+    except aiohttp.ClientResponseError as error:
+        reason = describe_block(status=error.status, headers=error.headers)
+        if reason:
+            raise FercBlockedError(blocked_message(url, reason)) from error
+        raise
     return await retry_async(response.content.read)
 
 

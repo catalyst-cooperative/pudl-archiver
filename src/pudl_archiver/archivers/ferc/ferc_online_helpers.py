@@ -4,11 +4,35 @@ import logging
 from pathlib import Path
 from typing import Any, Literal
 
-from playwright.async_api import async_playwright
+from playwright.async_api import Error as PlaywrightError
+from playwright.async_api import Page, async_playwright
+from playwright.async_api import TimeoutError as PlaywrightTimeoutError
 
 from pudl_archiver.archivers.classes import ResourceInfo
+from pudl_archiver.archivers.ferc.blocking import (
+    FercBlockedError,
+    blocked_message,
+    describe_block,
+)
 
 logger = logging.getLogger(f"catalystcoop.{__name__}")
+
+
+async def _raise_if_blocked(
+    page: Page, status: int | None = None, headers: dict[str, str] | None = None
+) -> None:
+    """Raise FercBlockedError if the page we are looking at is FERC's firewall.
+
+    A page which is blocked has none of the links we are waiting for, so the symptom
+    is a timeout. Look at what the page actually says.
+    """
+    try:
+        text = f"{await page.title()}\n{(await page.content())[:8192]}"
+    except PlaywrightError:
+        text = ""
+    reason = describe_block(status=status, headers=headers, text=text)
+    if reason:
+        raise FercBlockedError(blocked_message(page.url, reason))
 
 
 async def get_resources_for_form(
@@ -26,20 +50,29 @@ async def get_resources_for_form(
         browser = await pw.webkit.launch(headless=True)
         context = await browser.new_context()
         page = await context.new_page()
-        await page.goto("https://forms.ferc.gov/")
+        response = await page.goto("https://forms.ferc.gov/")
+        if response is not None:
+            await _raise_if_blocked(page, response.status, response.headers)
 
         # Navigate to form specific page
-        await page.get_by_role("link", name=f"Form {ferc_form} Data").click()
+        try:
+            await page.get_by_role("link", name=f"Form {ferc_form} Data").click()
+        except PlaywrightTimeoutError:
+            await _raise_if_blocked(page)
+            raise
 
         # Loop through all years and download
         resources = []
         for year in years:
             logger.info(f"Attempting to download ferc{ferc_form} {year}")
-            async with page.expect_download() as download_info:
-                name = "2021 Q1 & Q2" if year == 2021 else str(year)
-                await page.get_by_role("link", name=name, exact=True).click()
-
-            download = await download_info.value
+            try:
+                async with page.expect_download() as download_info:
+                    name = "2021 Q1 & Q2" if year == 2021 else str(year)
+                    await page.get_by_role("link", name=name, exact=True).click()
+                download = await download_info.value
+            except PlaywrightTimeoutError:
+                await _raise_if_blocked(page)
+                raise
             download_path = download_directory / f"ferc{ferc_form}-{year}.zip"
             await download.save_as(download_path)
             resources.append(

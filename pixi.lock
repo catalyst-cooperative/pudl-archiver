@@ -264,7 +264,7 @@ environments:
       - conda: https://conda.anaconda.org/conda-forge/noarch/validators-0.36.0-pyh5ded981_0.conda
       - conda: https://conda.anaconda.org/conda-forge/noarch/zipp-4.1.2-pyh5ded981_0.conda
       - pypi: ./
-      - pypi: git+https://github.com/catalyst-cooperative/ferc-xbrl-extractor.git?branch=fxe-public-taxonomy-loader#ca22db43782759b03e9586bb44fa516493d48b4e
+      - pypi: git+https://github.com/catalyst-cooperative/ferc-xbrl-extractor.git?branch=fxe-public-taxonomy-loader#d1705f130b8e7d89ce25aec90d19ccace3b5e412
       - pypi: https://files.pythonhosted.org/packages/0d/3e/da0560077b09e964a42c9e4ec735610aaf24e8f010aa46d33c3ef62760e1/duckdb-2.0.1-cp312-abi3-manylinux_2_27_x86_64.manylinux_2_28_x86_64.whl
       - pypi: https://files.pythonhosted.org/packages/37/50/94cf72ea8d79bf8551b6e0642adb9aac42ebfcf1d845004e9c4b6de8cf53/arelle_release-2.49.0-py3-none-any.whl
       - pypi: https://files.pythonhosted.org/packages/3b/da/9657d637bcacdbaf6a914ce504000da5639f9d945f8d3552a940f021d6c0/jaconv-0.5.0-py3-none-any.whl
@@ -515,7 +515,7 @@ environments:
       - conda: https://conda.anaconda.org/conda-forge/noarch/validators-0.36.0-pyh5ded981_0.conda
       - conda: https://conda.anaconda.org/conda-forge/noarch/zipp-4.1.2-pyh5ded981_0.conda
       - pypi: ./
-      - pypi: git+https://github.com/catalyst-cooperative/ferc-xbrl-extractor.git?branch=fxe-public-taxonomy-loader#ca22db43782759b03e9586bb44fa516493d48b4e
+      - pypi: git+https://github.com/catalyst-cooperative/ferc-xbrl-extractor.git?branch=fxe-public-taxonomy-loader#d1705f130b8e7d89ce25aec90d19ccace3b5e412
       - pypi: https://files.pythonhosted.org/packages/10/1f/be4d957d8a9b90bcbe8db206548a42134d96222d43e5ed3fc4708fb6e24b/greenlet-3.5.6-cp315-cp315-manylinux_2_24_aarch64.manylinux_2_28_aarch64.whl
       - pypi: https://files.pythonhosted.org/packages/1e/d0/c0ff25bb0427ec70f32aac995453321fc3c4494a46c7292ff02d9d260b04/pillow-13.0.0-cp315-cp315-manylinux_2_27_aarch64.manylinux_2_28_aarch64.whl
       - pypi: https://files.pythonhosted.org/packages/21/15/7eb9a86bfa21664712da961396dbfe94a60bfcee940462bdcb23940b493a/sqlalchemy-2.1.10-cp315-cp315-manylinux2014_aarch64.manylinux_2_17_aarch64.manylinux_2_28_aarch64.whl
@@ -760,7 +760,7 @@ environments:
       - conda: https://conda.anaconda.org/conda-forge/osx-64/zlib-1.3.2-ha1762fc_4.conda
       - conda: https://conda.anaconda.org/conda-forge/osx-64/zstd-1.6.0-h7710f1d_0.conda
       - pypi: ./
-      - pypi: git+https://github.com/catalyst-cooperative/ferc-xbrl-extractor.git?branch=fxe-public-taxonomy-loader#ca22db43782759b03e9586bb44fa516493d48b4e
+      - pypi: git+https://github.com/catalyst-cooperative/ferc-xbrl-extractor.git?branch=fxe-public-taxonomy-loader#d1705f130b8e7d89ce25aec90d19ccace3b5e412
       - pypi: https://files.pythonhosted.org/packages/03/5b/88790e943df7bb760ed6075f378e9b2792c743b0f3ce7700db15d6165e1a/duckdb-2.0.1-cp312-abi3-macosx_10_15_x86_64.whl
       - pypi: https://files.pythonhosted.org/packages/1d/b2/f7d6a749946b0e032f322f2fa8088084717b5a1aa75432bd9496f2f58518/sqlalchemy-2.1.10-py3-none-any.whl
       - pypi: https://files.pythonhosted.org/packages/2e/dc/daef9f1b34e646ec9ce6a91a434aef16c0e48801c51f5e8ce936ca9894e3/regex-2026.12.10-cp315-cp315-macosx_10_15_x86_64.whl
@@ -1005,7 +1005,7 @@ environments:
       - conda: https://conda.anaconda.org/conda-forge/osx-arm64/zlib-1.3.2-hd9a3630_4.conda
       - conda: https://conda.anaconda.org/conda-forge/osx-arm64/zstd-1.6.0-hc9dc16f_0.conda
       - pypi: ./
-      - pypi: git+https://github.com/catalyst-cooperative/ferc-xbrl-extractor.git?branch=fxe-public-taxonomy-loader#ca22db43782759b03e9586bb44fa516493d48b4e
+      - pypi: git+https://github.com/catalyst-cooperative/ferc-xbrl-extractor.git?branch=fxe-public-taxonomy-loader#d1705f130b8e7d89ce25aec90d19ccace3b5e412
       - pypi: https://files.pythonhosted.org/packages/21/35/23390e1db98b9a0b875231739a8aa4f9af0c1930baa271e9164f0aedba4b/sqlalchemy-2.1.10-cp315-cp315-macosx_11_0_arm64.whl
       - pypi: https://files.pythonhosted.org/packages/27/f8/3b70467e4f726d24787b63fa1fae84fa16c7e63a1923b744fdaa6c7b787d/regex-2026.12.10-cp315-cp315-macosx_11_0_arm64.whl
       - pypi: https://files.pythonhosted.org/packages/37/50/94cf72ea8d79bf8551b6e0642adb9aac42ebfcf1d845004e9c4b6de8cf53/arelle_release-2.49.0-py3-none-any.whl
@@ -1261,7 +1261,7 @@ environments:
       - conda: https://conda.anaconda.org/conda-forge/noarch/urllib3-2.8.1-pyh5ded981_0.conda
       - conda: https://conda.anaconda.org/conda-forge/noarch/validators-0.36.0-pyh5ded981_0.conda
       - conda: https://conda.anaconda.org/conda-forge/noarch/zipp-4.1.2-pyh5ded981_0.conda
-      - pypi: git+https://github.com/catalyst-cooperative/ferc-xbrl-extractor.git?branch=fxe-public-taxonomy-loader#ca22db43782759b03e9586bb44fa516493d48b4e
+      - pypi: git+https://github.com/catalyst-cooperative/ferc-xbrl-extractor.git?branch=fxe-public-taxonomy-loader#d1705f130b8e7d89ce25aec90d19ccace3b5e412
       - pypi: https://files.pythonhosted.org/packages/0d/3e/da0560077b09e964a42c9e4ec735610aaf24e8f010aa46d33c3ef62760e1/duckdb-2.0.1-cp312-abi3-manylinux_2_27_x86_64.manylinux_2_28_x86_64.whl
       - pypi: https://files.pythonhosted.org/packages/37/50/94cf72ea8d79bf8551b6e0642adb9aac42ebfcf1d845004e9c4b6de8cf53/arelle_release-2.49.0-py3-none-any.whl
       - pypi: https://files.pythonhosted.org/packages/3b/da/9657d637bcacdbaf6a914ce504000da5639f9d945f8d3552a940f021d6c0/jaconv-0.5.0-py3-none-any.whl
@@ -1511,7 +1511,7 @@ environments:
       - conda: https://conda.anaconda.org/conda-forge/noarch/urllib3-2.8.1-pyh5ded981_0.conda
       - conda: https://conda.anaconda.org/conda-forge/noarch/validators-0.36.0-pyh5ded981_0.conda
       - conda: https://conda.anaconda.org/conda-forge/noarch/zipp-4.1.2-pyh5ded981_0.conda
-      - pypi: git+https://github.com/catalyst-cooperative/ferc-xbrl-extractor.git?branch=fxe-public-taxonomy-loader#ca22db43782759b03e9586bb44fa516493d48b4e
+      - pypi: git+https://github.com/catalyst-cooperative/ferc-xbrl-extractor.git?branch=fxe-public-taxonomy-loader#d1705f130b8e7d89ce25aec90d19ccace3b5e412
       - pypi: https://files.pythonhosted.org/packages/10/1f/be4d957d8a9b90bcbe8db206548a42134d96222d43e5ed3fc4708fb6e24b/greenlet-3.5.6-cp315-cp315-manylinux_2_24_aarch64.manylinux_2_28_aarch64.whl
       - pypi: https://files.pythonhosted.org/packages/1e/d0/c0ff25bb0427ec70f32aac995453321fc3c4494a46c7292ff02d9d260b04/pillow-13.0.0-cp315-cp315-manylinux_2_27_aarch64.manylinux_2_28_aarch64.whl
       - pypi: https://files.pythonhosted.org/packages/21/15/7eb9a86bfa21664712da961396dbfe94a60bfcee940462bdcb23940b493a/sqlalchemy-2.1.10-cp315-cp315-manylinux2014_aarch64.manylinux_2_17_aarch64.manylinux_2_28_aarch64.whl
@@ -1755,7 +1755,7 @@ environments:
       - conda: https://conda.anaconda.org/conda-forge/osx-64/yarl-1.25.1-py315h64d3b3a_1.conda
       - conda: https://conda.anaconda.org/conda-forge/osx-64/zlib-1.3.2-ha1762fc_4.conda
       - conda: https://conda.anaconda.org/conda-forge/osx-64/zstd-1.6.0-h7710f1d_0.conda
-      - pypi: git+https://github.com/catalyst-cooperative/ferc-xbrl-extractor.git?branch=fxe-public-taxonomy-loader#ca22db43782759b03e9586bb44fa516493d48b4e
+      - pypi: git+https://github.com/catalyst-cooperative/ferc-xbrl-extractor.git?branch=fxe-public-taxonomy-loader#d1705f130b8e7d89ce25aec90d19ccace3b5e412
       - pypi: https://files.pythonhosted.org/packages/03/5b/88790e943df7bb760ed6075f378e9b2792c743b0f3ce7700db15d6165e1a/duckdb-2.0.1-cp312-abi3-macosx_10_15_x86_64.whl
       - pypi: https://files.pythonhosted.org/packages/1d/b2/f7d6a749946b0e032f322f2fa8088084717b5a1aa75432bd9496f2f58518/sqlalchemy-2.1.10-py3-none-any.whl
       - pypi: https://files.pythonhosted.org/packages/2e/dc/daef9f1b34e646ec9ce6a91a434aef16c0e48801c51f5e8ce936ca9894e3/regex-2026.12.10-cp315-cp315-macosx_10_15_x86_64.whl
@@ -1999,7 +1999,7 @@ environments:
       - conda: https://conda.anaconda.org/conda-forge/osx-arm64/yarl-1.25.1-py315h70af62b_1.conda
       - conda: https://conda.anaconda.org/conda-forge/osx-arm64/zlib-1.3.2-hd9a3630_4.conda
       - conda: https://conda.anaconda.org/conda-forge/osx-arm64/zstd-1.6.0-hc9dc16f_0.conda
-      - pypi: git+https://github.com/catalyst-cooperative/ferc-xbrl-extractor.git?branch=fxe-public-taxonomy-loader#ca22db43782759b03e9586bb44fa516493d48b4e
+      - pypi: git+https://github.com/catalyst-cooperative/ferc-xbrl-extractor.git?branch=fxe-public-taxonomy-loader#d1705f130b8e7d89ce25aec90d19ccace3b5e412
       - pypi: https://files.pythonhosted.org/packages/21/35/23390e1db98b9a0b875231739a8aa4f9af0c1930baa271e9164f0aedba4b/sqlalchemy-2.1.10-cp315-cp315-macosx_11_0_arm64.whl
       - pypi: https://files.pythonhosted.org/packages/27/f8/3b70467e4f726d24787b63fa1fae84fa16c7e63a1923b744fdaa6c7b787d/regex-2026.12.10-cp315-cp315-macosx_11_0_arm64.whl
       - pypi: https://files.pythonhosted.org/packages/37/50/94cf72ea8d79bf8551b6e0642adb9aac42ebfcf1d845004e9c4b6de8cf53/arelle_release-2.49.0-py3-none-any.whl
@@ -11588,9 +11588,9 @@ packages:
 - pypi: ./
   name: pudl-archiver
   requires_python: '>=3.14'
-- pypi: git+https://github.com/catalyst-cooperative/ferc-xbrl-extractor.git?branch=fxe-public-taxonomy-loader#ca22db43782759b03e9586bb44fa516493d48b4e
+- pypi: git+https://github.com/catalyst-cooperative/ferc-xbrl-extractor.git?branch=fxe-public-taxonomy-loader#d1705f130b8e7d89ce25aec90d19ccace3b5e412
   name: catalystcoop-ferc-xbrl-extractor
-  version: 1.12.1.dev5
+  version: 1.12.1.dev8
   requires_dist:
   - arelle-release>=2.39
   - coloredlogs>=14.0
