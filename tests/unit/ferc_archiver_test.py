@@ -5,6 +5,7 @@ from pathlib import Path
 
 import pytest
 
+from pudl_archiver.archivers.ferc import ferc_online_helpers
 from pudl_archiver.archivers.ferc.ferc1 import Ferc1Archiver
 from pudl_archiver.archivers.ferc.ferc2 import Ferc2Archiver
 from pudl_archiver.archivers.ferc.ferc6 import Ferc6Archiver
@@ -214,3 +215,16 @@ async def test_ferc2_browser_only_for_historical_years(mocker):
     await archiver.after_download()
     browser.close.assert_awaited_once()
     pw.stop.assert_awaited_once()
+
+
+@pytest.mark.asyncio
+async def test_get_resources_for_form_without_years_skips_the_browser(mocker, tmp_path):
+    """There's no need for the FERC website to be up if nothing is to be downloaded."""
+    playwright = mocker.patch.object(ferc_online_helpers, "async_playwright")
+
+    resources = await ferc_online_helpers.get_resources_for_form(
+        ferc_form="1", years=[], partitions_base={}, download_directory=tmp_path
+    )
+
+    assert resources == []
+    playwright.assert_not_called()
