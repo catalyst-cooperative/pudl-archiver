@@ -12,7 +12,7 @@ jobs:
     # no apt/browser setup is needed. The tag must match the playwright version
     # in pixi.lock.
     container:
-      image: mcr.microsoft.com/playwright:v1.63.0-noble
+      image: mcr.microsoft.com/playwright:v1.66.0-noble
       options: --ipc=host --init
     strategy:
       fail-fast: false
