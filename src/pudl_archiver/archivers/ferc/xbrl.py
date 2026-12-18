@@ -23,7 +23,10 @@ from dateutil import rrule
 from pydantic import BaseModel, Field, HttpUrl, model_validator
 from tqdm import tqdm
 
-from ferc_xbrl_extractor.arelle_interface import load_validated_taxonomy
+from ferc_xbrl_extractor.arelle_interface import (
+    load_validated_taxonomy,
+    load_validated_taxonomy_from_archive,
+)
 from pudl_archiver.archivers.classes import ResourceInfo
 from pudl_archiver.frictionless import ZipLayout
 from pudl_archiver.utils import USER_AGENT, add_to_archive_stable_hash, retry_async
@@ -375,6 +378,20 @@ async def _download_taxonomy_document(
     )
 
 
+def _check_archived_taxonomy_loads(
+    taxonomy_buffer: io.BytesIO, taxonomy_entry_point: str
+) -> None:
+    """Fail if the taxonomy zip we built can't be loaded back from itself.
+
+    Raises:
+        TaxonomyLoadError: if any document in the archive is missing or unreadable.
+    """
+    entry_path = Path(urlparse(taxonomy_entry_point).path).relative_to("/")
+    taxonomy_buffer.seek(0)
+    with load_validated_taxonomy_from_archive(taxonomy_buffer, entry_path):
+        pass
+
+
 async def archive_taxonomies(
     taxonomies_referenced: set[str],
     form: FercForm,
@@ -441,6 +458,14 @@ async def archive_taxonomies(
                         filename=str(path),
                         data=response_bytes,
                     )
+
+            # Make sure the zip we just built is a complete taxonomy by loading it back
+            # from the archive alone, with no network access to FERC.
+            await asyncio.to_thread(
+                _check_archived_taxonomy_loads,
+                taxonomy_buffer,
+                taxonomy_entry_point,
+            )
 
             taxonomy_zip_name = _taxonomy_zip_name_from_url(taxonomy_entry_point)
             taxonomy_versions.append(taxonomy_zip_name)

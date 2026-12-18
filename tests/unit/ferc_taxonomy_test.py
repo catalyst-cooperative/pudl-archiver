@@ -68,8 +68,16 @@ def _session(mocker):
     return mocker.Mock(get=mocker.Mock(return_value=request))
 
 
+@pytest.fixture(autouse=True)
+def reload_from_archive(mocker):
+    """Replace the check that the finished zip loads back from itself."""
+    return mocker.patch.object(xbrl, "load_validated_taxonomy_from_archive")
+
+
 @pytest.mark.asyncio
-async def test_archive_taxonomies_archives_and_closes_the_taxonomy(mocker, tmp_path):
+async def test_archive_taxonomies_archives_and_closes_the_taxonomy(
+    mocker, tmp_path, reload_from_archive
+):
     taxonomy = FakeTaxonomy([ENTRY])
     load = mocker.patch.object(xbrl, "load_validated_taxonomy", return_value=taxonomy)
     session = _session(mocker)
@@ -83,6 +91,28 @@ async def test_archive_taxonomies_archives_and_closes_the_taxonomy(mocker, tmp_p
     assert taxonomy.closed
     with zipfile.ZipFile(resource.local_path) as archive:
         assert archive.namelist() == ["form-1-2022-01-01.zip"]
+    # The finished taxonomy zip is loaded back from itself, by its path in the zip.
+    reload_from_archive.assert_called_once()
+    assert (
+        str(reload_from_archive.call_args.args[1])
+        == "taxonomy/form1/2022-01-01/form/form1/form-1_2022-01-01.xsd"
+    )
+
+
+@pytest.mark.asyncio
+async def test_archive_taxonomies_fails_if_the_archived_zip_cannot_be_reloaded(
+    mocker, tmp_path, reload_from_archive
+):
+    """A zip missing a document must fail the run rather than be archived."""
+    mocker.patch.object(
+        xbrl, "load_validated_taxonomy", return_value=FakeTaxonomy([ENTRY])
+    )
+    reload_from_archive.side_effect = TaxonomyLoadError("a file is missing")
+
+    with pytest.raises(TaxonomyLoadError, match="a file is missing"):
+        await xbrl.archive_taxonomies(
+            {ENTRY}, xbrl.FercForm.FORM_1, tmp_path, _session(mocker)
+        )
 
 
 @pytest.mark.asyncio

@@ -269,6 +269,7 @@ def fake_taxonomy(mocker):
     loaded = mocker.MagicMock()
     loaded.__enter__.return_value = SimpleNamespace(urlDocs=dict.fromkeys(documents))
     mocker.patch.object(xbrl, "load_validated_taxonomy", return_value=loaded)
+    mocker.patch.object(xbrl, "load_validated_taxonomy_from_archive")
     return documents[0]
 
 
