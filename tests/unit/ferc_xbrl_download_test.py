@@ -271,7 +271,11 @@ def fake_taxonomy(mocker):
     mocker.patch.object(
         xbrl.ModelXbrl,
         "load",
-        return_value=SimpleNamespace(urlDocs=dict.fromkeys(documents)),
+        return_value=SimpleNamespace(
+            urlDocs=dict.fromkeys(documents),
+            urlUnloadableDocs={},
+            close=mocker.Mock(),
+        ),
     )
     return documents[0]
 
