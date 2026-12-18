@@ -120,6 +120,22 @@ def test_failed_attempts_do_not_accumulate_log_handlers(tmp_path, local_files_ar
     assert arelle_logger.handlers == handlers_before
 
 
+VALID_SCHEMA = b'<xs:schema xmlns:xs="http://www.w3.org/2001/XMLSchema"/>'
+
+
+def _session(mocker):
+    """A session whose every request responds with a valid schema.
+
+    ``session.get`` is called as ``async with session.get(url, ...) as response``.
+    """
+    response = mocker.Mock()
+    response.content.read = mocker.AsyncMock(return_value=VALID_SCHEMA)
+    request = mocker.MagicMock()
+    request.__aenter__ = mocker.AsyncMock(return_value=response)
+    request.__aexit__ = mocker.AsyncMock(return_value=False)
+    return mocker.Mock(get=mocker.Mock(return_value=request))
+
+
 class FakeTaxonomy:
     """Stand-in for a loaded taxonomy, listing the files that make it up."""
 
@@ -146,16 +162,14 @@ async def test_archive_taxonomies_retries_a_taxonomy_that_failed_to_load(
         side_effect=[TaxonomyLoadError("a file failed"), taxonomy],
     )
     mocker.patch("pudl_archiver.utils.asyncio.sleep")
-    response = mocker.Mock()
-    response.content.read = mocker.AsyncMock(return_value=b"<xs:schema/>")
-    session = mocker.Mock(get=mocker.AsyncMock(return_value=response))
+    session = _session(mocker)
 
     resource = await xbrl.archive_taxonomies(
         {entry}, xbrl.FercForm.FORM_1, tmp_path, session
     )
 
     assert load.call_count == 2
-    session.get.assert_awaited_once_with(entry, raise_for_status=True)
+    session.get.assert_called_once_with(entry, raise_for_status=True)
     assert taxonomy.closed
     with zipfile.ZipFile(resource.local_path) as archive:
         assert archive.namelist() == ["form-1-2022-01-01.zip"]
@@ -170,15 +184,13 @@ async def test_archive_taxonomies_skips_and_logs_files_from_other_hosts(
     mocker.patch.object(
         xbrl, "_load_taxonomy", return_value=FakeTaxonomy([ENTRY, expected, unexpected])
     )
-    response = mocker.Mock()
-    response.content.read = mocker.AsyncMock(return_value=b"<xs:schema/>")
-    session = mocker.Mock(get=mocker.AsyncMock(return_value=response))
+    session = _session(mocker)
 
     with caplog.at_level(logging.WARNING):
         await xbrl.archive_taxonomies({ENTRY}, xbrl.FercForm.FORM_1, tmp_path, session)
 
     # Only FERC's own file is downloaded
-    session.get.assert_awaited_once_with(ENTRY, raise_for_status=True)
+    session.get.assert_called_once_with(ENTRY, raise_for_status=True)
     # A host we haven't seen before is logged; the usual XBRL hosts aren't
     assert unexpected in caplog.text
     assert expected not in caplog.text

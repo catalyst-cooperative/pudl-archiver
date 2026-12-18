@@ -92,7 +92,7 @@ async def test_download_single_quarter():
             and f.metadata.quarter == 2
         ]
 
-        resource_info = await archiver.get_year_resource(1996, [one_quarter])
+        resource_info = await archiver.get_year_quarter_resource(1996, [one_quarter])
 
         assert resource_info.local_path.exists()
         assert resource_info.partitions == {"year_quarter": ["1996q2"]}

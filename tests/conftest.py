@@ -6,12 +6,15 @@ from pathlib import Path
 
 import pytest
 
-from pudl_archiver.frictionless import DataPackage
-
 
 @pytest.fixture()
 def datapackage():
     """Create test datapackage descriptor."""
+    # Imported here because importing pudl_archiver.frictionless loads the PUDL
+    # datapackage descriptor, which has to wait until tests/unit/conftest.py has
+    # pointed PUDL_DATAPACKAGE_PATH at the checked-in fixture.
+    from pudl_archiver.frictionless import DataPackage
+
     return DataPackage(
         name="pudl_test",
         title="PUDL Test",

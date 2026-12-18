@@ -6,7 +6,7 @@ on:
     inputs:
       datasets:
         description: 'Comma-separated list of datasets to archive (e.g., "ferc2","ferc6").'
-        default: '"blscpi","censuspep","doeiraec","doelead","eia176","eia191","eia757a","eia860","eia860m","eia861","eia923","eia930","eiaaeo","eiaapi","eiabluesky","eiacbecs","eiamecs","eianems","eiarecs","eiasteo","eiawater","epacamd_eia","epacems","epaegrid","epamats","epapcap","ferc1","ferc2","ferc6","ferc60","ferc714","ferccid","gridpathratoolkit","mshamines","nrelatb","nrelss","nrelsts","phmsagas","usgsuspvdb","usgsuswtdb","vcerare"'
+        default: '"blscpi","censuspep","doeiraec","doelead","eia176","eia191","eia757a","eia860","eia860m","eia861","eia923","eia930","eiaaeo","eiaapi","eiabluesky","eiacbecs","eiamecs","eianems","eiarecs","eiasteo","eiawater","epacamd_eia","epacampdfacility","epacems","epaegrid","epamats","epapcap","ferc1","ferc2","ferc6","ferc60","ferc714","ferccid","gridpathratoolkit","mshamines","nrelatb","nrelss","nrelsts","phmsagas","usgsuspvdb","usgsuswtdb","vcerare"'
         required: true
         type: string
       server:
@@ -26,6 +26,11 @@ on:
         description: "Use a larger runner?"
         default: false
         required: false
+        type: boolean
+      initialize:
+        description: "Initialize an entirely new archive on Zenodo?"
+        default: false
+        required: true
         type: boolean
   schedule:
     - cron: "21 10 1 * *" # 10:21 AM UTC, first of every month - run all PUDL archivers
@@ -72,7 +77,7 @@ jobs:
 
           case "$SCHEDULE" in
             "21 10 1 * *"|"21 10 * * 0")
-              echo 'datasets=["blscpi","censuspep","eia176","eia191","eia757a","eia860","eia860m","eia861","eia923","eia930","eiaaeo","eiaapi","epacamd_eia","epacems","epamats","ferc1","ferc2","ferc6","ferc60","ferc714","ferccid","gridpathratoolkit","nrelatb","phmsagas","vcerare"]' >> "$GITHUB_OUTPUT"
+              echo 'datasets=["blscpi","censuspep","eia176","eia191","eia757a","eia860","eia860m","eia861","eia923","eia930","eiaaeo","eiaapi","epacamd_eia","epacampdfacility","epacems","epamats","ferc1","ferc2","ferc6","ferc60","ferc714","ferccid","gridpathratoolkit","nrelatb","phmsagas","vcerare"]' >> "$GITHUB_OUTPUT"
               echo "run_type=pudl" >> "$GITHUB_OUTPUT"
               ;;
 
@@ -185,7 +190,7 @@ jobs:
         # enabling us to see whether or not the pudl_archiver run failed.
         run: |
           set -o pipefail
-          pixi run pudl_archiver archive zenodo ${{ matrix.dataset }} --clobber-unchanged 2>&1 | tee ${{ matrix.dataset }}_log.txt
+          pixi run pudl_archiver archive zenodo ${{ matrix.dataset }} ${{ inputs.initialize && '--initialize' || '' }} --clobber-unchanged 2>&1 | tee ${{ matrix.dataset }}_log.txt
 
       - name: Run sandbox archiver for ${{ matrix.dataset }}
         env:
