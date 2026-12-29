@@ -711,4 +711,45 @@ NON_PUDL_SOURCES: dict[str, Any] = {
             ADDL_CONTRIBUTORS["noah-parsons"],
         ],
     },
+    "wapaqueue": {
+        "title": "Western Area Power Administration Interconnection Queues",
+        "path": "https://www.oasis.oati.com/woa/docs/WAPA/",
+        "description": (
+            "Generator interconnection queues of the Western Area Power Administration "
+            "(WAPA), as posted on its regions' Open Access Same-Time Information "
+            "System (OASIS) sites, which are hosted by Open Access Technology "
+            "International (OATI). WAPA's Desert Southwest region posts its generator "
+            "interconnection queue, the Mead-Phoenix Project queue, and quarterly "
+            "statistics on withdrawals from its queue; its Sierra Nevada region posts "
+            "one public queue, which also covers lines and loads and includes withdrawn "
+            "requests. All are PDFs. WAPA's other regions listed no queue "
+            "on these sites when they were checked in December 2026. Each posting "
+            "replaces the one before it, so successive archived versions preserve a "
+            "history that no single posting contains."
+        ),
+        "working_partitions": {},
+        "keywords": sorted(
+            set(
+                [
+                    "wapa",
+                    "western area power administration",
+                    "desert southwest",
+                    "sierra nevada",
+                    "mead-phoenix",
+                    "interconnection",
+                    "interconnection queue",
+                    "generator interconnection",
+                    "oasis",
+                    "oati",
+                ]
+                + KEYWORDS["electricity"]
+            )
+        ),
+        "license_raw": LICENSES["us-govt"],
+        "license_pudl": LICENSES["cc-by-4.0"],
+        "contributors": [
+            CONTRIBUTORS["catalyst-cooperative"],
+            ADDL_CONTRIBUTORS["noah-parsons"],
+        ],
+    },
 } | {f"nrelcambium{year}": nrel_cambium_generator(year) for year in range(2020, 2025)}
