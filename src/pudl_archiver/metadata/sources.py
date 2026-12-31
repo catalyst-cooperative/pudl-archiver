@@ -564,6 +564,49 @@ NON_PUDL_SOURCES: dict[str, Any] = {
         "email": "CPRG@epa.gov",
         "contributors": [CONTRIBUTORS["catalyst-cooperative"]],
     },
+    "ferctaxpkg": {
+        "title": "FERC XBRL Taxonomy Packages",
+        "path": "https://ecollection.ferc.gov/taxonomyHistory",
+        "description": (
+            "The Federal Energy Regulatory Commission (FERC) publishes a package of "
+            "supporting files with each version of the XBRL taxonomies for Forms 1, 2, "
+            "6, 60 and 714. Each package contains the complete taxonomy, blank copies "
+            "of the forms, sample filings, the templates used to render filings, and "
+            "the validation rules. The packages for Forms 1, 2 and 6 also cover Forms "
+            "1-F, 2-A, 3-Q and 6-Q. Catalyst Cooperative downloaded the packages by "
+            "hand, because FERC's site blocks automated access."
+        ),
+        "working_partitions": {
+            "forms": ["ferc1", "ferc2", "ferc6", "ferc60", "ferc714"],
+            "versions": [
+                "2022-01-01",
+                "2022-04-01",
+                "2023-04-01",
+                "2023-11-01",
+                "2024-04-01",
+                "2025-04-01",
+                "2026-04-01",
+            ],
+        },
+        "keywords": sorted(
+            {
+                "blank forms",
+                "federal energy regulatory commission",
+                "ferc",
+                "ferc1",
+                "ferc2",
+                "ferc6",
+                "ferc60",
+                "ferc714",
+                "taxonomy",
+                "xbrl",
+            }
+            | set(KEYWORDS["us_govt"])
+        ),
+        "license_raw": LICENSES["us-govt"],
+        "license_pudl": LICENSES["cc-by-4.0"],
+        "contributors": [CONTRIBUTORS["catalyst-cooperative"]],
+    },
     "nrelefs": {
         "title": "NREL EFS -- Electrification Futures Study",
         "path": "https://www.nrel.gov/analysis/electrification-futures.html",
